@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PCAN - Controle de Material</title>
+<style>
+:root{--bg:#f4f5f7;--card:#fff;--tx:#1b2430;--mu:#5f6b7a;--bd:#dfe3e8;--pr:#1f3a5f;--ok:#1d7a4d;--okb:#e3f4ea;--wa:#8a5a00;--wab:#fdf0d5;--er:#b3261e;--erb:#fbe4e2;--ac:#1d5fa8;--acb:#e3eefa}
+*{box-sizing:border-box}body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--tx)}
+header{background:var(--pr);color:#fff;padding:10px 14px}.t1{font-weight:600;font-size:15px}.t2{font-size:12px;opacity:.85}#who{font-size:11px;opacity:.7;margin-top:2px}
+nav{display:flex;gap:4px;overflow-x:auto;background:#fff;border-bottom:1px solid var(--bd);padding:0 8px;position:sticky;top:0;z-index:5}
+nav button{border:0;background:none;padding:12px 12px;font:inherit;color:var(--mu);border-bottom:3px solid transparent;white-space:nowrap;cursor:pointer}
+nav button.on{color:var(--pr);border-color:var(--pr);font-weight:600}
+main{max-width:960px;margin:0 auto;padding:12px}
+input,select,textarea,button{font:inherit}input,select,textarea{width:100%;padding:9px 10px;border:1px solid var(--bd);border-radius:8px;background:#fff;color:var(--tx)}
+textarea{min-height:70px}label{display:block;font-size:12px;color:var(--mu);margin:10px 0 3px}
+.btn{border:1px solid var(--bd);background:#fff;border-radius:8px;padding:9px 13px;cursor:pointer;color:var(--tx)}.btn:active{transform:scale(.98)}
+.btn.p{background:var(--pr);color:#fff;border-color:var(--pr)}.btn.d{background:var(--er);color:#fff;border-color:var(--er)}.btn.s{padding:5px 9px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}.row>.btn{flex:0 0 auto}.wrap{flex-wrap:wrap}.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:11px 13px;margin:8px 0}.card.click{cursor:pointer}
+.bd{display:inline-block;font-size:11.5px;padding:2px 8px;border-radius:7px;background:#eceff3;color:#37424f;margin:2px 4px 0 0}
+.bd.ok{background:var(--okb);color:var(--ok)}.bd.wa{background:var(--wab);color:var(--wa)}.bd.er{background:var(--erb);color:var(--er)}.bd.ac{background:var(--acb);color:var(--ac)}
+.mu{color:var(--mu);font-size:13px}.b{font-weight:600}.h{margin:14px 0 4px;font-size:13px;color:var(--mu);font-weight:600;text-transform:uppercase;letter-spacing:.03em}
+.ov{position:fixed;inset:0;background:rgba(10,20,35,.5);display:flex;align-items:flex-end;justify-content:center;z-index:20}.ov[hidden]{display:none}
+.sheet{background:#fff;width:100%;max-width:640px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 16px 20px}
+@media(min-width:700px){.ov{align-items:center}.sheet{border-radius:16px}}
+.gal{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding:4px 0}.gal figure{margin:0;flex:0 0 78%;scroll-snap-align:center;text-align:center}
+.gal img{width:100%;height:190px;object-fit:cover;border-radius:10px;background:#e9edf1;cursor:zoom-in}.gal figcaption{font-size:12px;color:var(--mu)}
+.ph{height:120px;background:#eef1f4;border-radius:10px;display:flex;align-items:center;justify-content:center;color:var(--mu);font-size:13px}
+table.k{width:100%;border-collapse:collapse;font-size:14px}table.k td{padding:6px 0;border-bottom:1px solid #eef0f3;vertical-align:top}table.k td:first-child{color:var(--mu);width:42%}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:#1b2430;color:#fff;padding:9px 16px;border-radius:10px;z-index:40;display:none;max-width:90%}
+#bz{position:fixed;top:0;left:0;height:3px;width:0;background:#4aa3ff;z-index:50;transition:width .4s}
+video{width:100%;border-radius:10px;background:#000;max-height:60vh}.x{color:var(--er);cursor:pointer;padding:0 6px}
+</style>
+</head>
+<body>
+<div id="bz"></div>
+<header><div class="t1">PCAN - Posto do Correio Aéreo Nacional - BABR</div><div class="t2">Controle de material</div><div id="who"></div></header>
+<nav id="tabs"></nav>
+<main id="view"><p class="mu">Carregando…</p></main>
+<div class="ov" id="ov" hidden><div class="sheet" id="sheet"></div></div>
+<div id="toast"></div>
+<script>
+/* ---- ligação com o servidor (substitui google.script.run) ---- */
+var API_URL='https://script.google.com/macros/s/AKfycbw3wbarIodDhxOoluVBd7nj0_KtpmiotEGFRscNqk980QS4VZVINcsuinkG6tK3BYDf/exec';
+window.google={script:{get run(){
+  var ok=function(){},er=function(){},o={
+    withSuccessHandler:function(f){ok=f;return o},
+    withFailureHandler:function(f){er=f;return o},
+    api:function(tok,fn,args){go({k:'api',tok:tok,fn:fn,args:args})},
+    api_login:function(u,p){go({k:'login',u:u,p:p})}};
+  function go(b){
+    fetch(API_URL,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(b)})
+      .then(function(r){return r.json()})
+      .then(function(j){if(j.ok)ok(j.v);else er({message:j.erro})})
+      .catch(function(){er({message:'Sem conexão com o servidor.'})})}
+  return o}}};
+
+var S={tok:null,user:null,L:{},itens:[],f:{q:'',local:'',carga:'',cond:''},tab:'mat',shown:60,ver:'0',lidos:{},cLocal:'',res:null,cache:{},stack:[],vtrAll:false};
+var $=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function run(fn){var a=[].slice.call(arguments,1);busy(1);return new Promise(function(ok,er){google.script.run.withSuccessHandler(function(v){busy(0);ok(v)}).withFailureHandler(function(e){busy(0);var m=(e&&e.message)||String(e);if(m.indexOf('SESSAO_EXPIRADA')>=0)sair(1);er(new Error(m))}).api(S.tok,fn,a)})}
+function run0(fn){var a=[].slice.call(arguments,1);return new Promise(function(ok,er){google.script.run.withSuccessHandler(ok).withFailureHandler(function(e){er(new Error((e&&e.message)||e))}).api(S.tok,fn,a)})}
+var bc=0;function busy(d){bc=Math.max(0,bc+(d?1:-1));$('bz').style.width=bc?'70%':'0'}
+function toast(m,err){var t=$('toast');t.textContent=m;t.style.background=err?'#b3261e':'#1b2430';t.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(function(){t.style.display='none'},err?5000:2600)}
+function fail(e){toast(e.message||String(e),1)}
+function opts(arr,sel,blank){return (blank?'<option value="">'+esc(blank)+'</option>':'')+arr.map(function(o){return '<option'+(o===sel?' selected':'')+'>'+esc(o)+'</option>'}).join('')}
+function ls(k,v){try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}}
+
+/* ---- sheets (janelas) ---- */
+function openSheet(fn){S.stack.push(fn);$('ov').hidden=false;fn()}
+function setSheet(html){$('sheet').innerHTML=html}
+function closeSheet(){S.stack.pop();if(S.stack.length){S.stack[S.stack.length-1]()}else{$('ov').hidden=true;$('sheet').innerHTML=''}}
+function closeAll(){S.stack=[];$('ov').hidden=true;$('sheet').innerHTML=''}
+function confirmBox(title,text,label,danger){return new Promise(function(ok){
+  var prev=$('sheet').innerHTML,was=!$('ov').hidden;$('ov').hidden=false;
+  setSheet('<div class="b" style="font-size:17px">'+esc(title)+'</div><p>'+esc(text)+'</p><div class="row"><button class="btn" id="cn">Cancelar</button><button class="btn '+(danger?'d':'p')+'" id="cy">'+esc(label)+'</button></div>');
+  function done(v){if(was){$('sheet').innerHTML=prev}else{$('ov').hidden=true;$('sheet').innerHTML=''}ok(v)}
+  $('cn').onclick=function(){done(false)};$('cy').onclick=function(){done(true)};})}
+
+/* ---- leitura de código de barras ---- */
+function zx(){return new Promise(function(ok,er){if(window.ZXing)return ok();var s=document.createElement('script');s.src='https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js';s.onload=ok;s.onerror=function(){er(new Error('Leitor indisponível'))};document.head.appendChild(s)})}
+function lerFoto(){return new Promise(function(ok,er){
+  var i=document.createElement('input');i.type='file';i.accept='image/*';i.setAttribute('capture','environment');
+  i.onchange=async function(){var f=i.files[0];if(!f)return ok(null);try{
+    if('BarcodeDetector' in window){var d=new BarcodeDetector();var bm=await createImageBitmap(f);var r=await d.detect(bm);return ok(r.length?r[0].rawValue:null)}
+    await zx();var u=URL.createObjectURL(f);var rd=new ZXing.BrowserMultiFormatReader();var res=await rd.decodeFromImageUrl(u);ok(res.getText())}catch(e){ok(null)}};
+  i.click()})}
+function lerLive(){return new Promise(async function(ok,er){
+  if(!('BarcodeDetector' in window)||!navigator.mediaDevices)return er(new Error('sem live'));
+  var stream;try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}})}catch(e){return er(e)}
+  var prev=$('sheet').innerHTML,was=!$('ov').hidden;$('ov').hidden=false;
+  setSheet('<div class="b">Aponte para o código de barras</div><video id="vd" playsinline muted></video><div class="row" style="margin-top:8px"><button class="btn" id="vc">Cancelar</button></div>');
+  var v=$('vd');v.srcObject=stream;await v.play();var det=new BarcodeDetector(),stop=false;
+  function end(val){stop=true;stream.getTracks().forEach(function(t){t.stop()});if(was){$('sheet').innerHTML=prev}else{$('ov').hidden=true;$('sheet').innerHTML=''}ok(val)}
+  $('vc').onclick=function(){end(null)};
+  (async function loop(){while(!stop){try{var r=await det.detect(v);if(r.length)return end(r[0].rawValue)}catch(e){}await new Promise(function(t){setTimeout(t,250)})}})()})}
+async function lerCodigo(){try{return await lerLive()}catch(e){toast('Câmera ao vivo indisponível: tire uma foto do código.');return await lerFoto()}}
+function acharBmp(code,lista){if(!code)return null;code=String(code).trim();var d=code.replace(/\D/g,''),c=[code,d,d.replace(/^0+/,'')];
+  for(var i=0;i<c.length;i++)if(lista.indexOf(c[i])>=0)return c[i];
+  for(var j=0;j<lista.length;j++)if(lista[j].length>=6&&d.length>lista[j].length&&d.slice(-lista[j].length)===lista[j])return lista[j];return null}
+
+/* ---- inicialização ---- */
+function login(msg){S.user=null;$('tabs').innerHTML='';$('who').textContent='';
+  $('view').innerHTML='<div class="card" style="max-width:380px;margin:30px auto"><div class="b" style="font-size:17px">Entrar</div>'+(msg&&msg.indexOf('SESSAO')<0?'<p style="color:var(--er)">'+esc(msg)+'</p>':'')+'<label>Usuário (e-mail cadastrado)</label><input id="lu" autocomplete="username" autocapitalize="none" value="'+esc(ls('lastu')||'')+'"><label>PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"><button class="btn p" id="lg" style="width:100%;margin-top:14px">Entrar</button><p class="mu">Primeiro acesso: o PIN que você digitar agora passa a ser o seu.</p></div>';
+  function go(){var u=$('lu').value.trim(),p=$('lp').value;busy(1);google.script.run.withSuccessHandler(function(r){busy(0);S.tok=r.token;ls('tok',r.token);ls('lastu',u);init()}).withFailureHandler(function(e){busy(0);toast((e&&e.message)||'Falha no login',1)}).api_login(u,p)}
+  $('lg').onclick=go;$('lp').onkeydown=function(e){if(e.key==='Enter')go()}}
+function sair(auto){S.tok=null;ls('tok',null);if(!auto)toast('Sessão encerrada');login('')}
+async function init(){S.tok=S.tok||ls('tok');
+  try{var r=await run('api_init');S.user=r.user;S.L=r.listas;S.ver=r.versao;
+    $('who').innerHTML=esc(r.user.email)+' ('+r.user.perfil+') · <a href="#" id="lo" style="color:#fff">Sair</a>';$('lo').onclick=function(e){e.preventDefault();sair()};
+    await recarrega();tabs();render();
+    if(!S.poll)S.poll=setInterval(async function(){if(document.hidden||!S.user)return;try{var v=await run0('api_versao');if(v!==S.ver){S.ver=v;await recarrega();if(S.tab==='mat'&&$('ov').hidden)render()}}catch(e){}},20000)
+  }catch(e){login(e.message)}}
+async function recarrega(){S.itens=await run('api_listar')}
+function tabs(){var t=[['mat','Material'],['conf','Conferência'],['lix','Lixeira']];if(S.user.viaturas)t.push(['vtr','Viaturas']);if(S.user.perfil==='admin')t.push(['usr','Usuários']);
+  $('tabs').innerHTML=t.map(function(x){return '<button data-t="'+x[0]+'" class="'+(S.tab===x[0]?'on':'')+'">'+x[1]+'</button>'}).join('');
+  [].forEach.call($('tabs').children,function(b){b.onclick=function(){S.tab=b.dataset.t;tabs();render()}})}
+function render(){({mat:vMat,conf:vConf,lix:vLix,vtr:vVtr,usr:vUsr})[S.tab]()}
+
+/* ---- material ---- */
+function bCarga(c){return '<span class="bd '+(c==='Em carga'?'ok':'er')+'">'+esc(c)+'</span>'}
+function bCond(c){var k={'Bom':'ok','Regular':'wa','Ruim':'er','Inservível':'er'}[c]||'';return '<span class="bd '+k+'">'+esc(c||'Não avaliada')+'</span>'}
+function filtrados(){var f=S.f,q=f.q.toLowerCase();return S.itens.filter(function(i){
+  if(f.local&&i.Local!==f.local)return false;if(f.carga&&i.StatusCarga!==f.carga)return false;if(f.cond&&i.Condicao!==f.cond)return false;
+  return !q||(i.BMP+' '+i.Descricao+' '+i.SN+' '+i.Responsavel+' '+i.Categoria).toLowerCase().indexOf(q)>=0})}
+function vMat(){var l=filtrados();
+  $('view').innerHTML='<div class="row"><input id="q" placeholder="Buscar BMP, nome, série ou responsável" value="'+esc(S.f.q)+'" autocomplete="off"><button class="btn p" id="sc">Ler código</button></div>'+
+  '<div class="g" style="margin-top:8px"><select id="fl">'+opts(S.L.Locais,S.f.local,'Todas as seções')+'</select><select id="fc">'+opts(['Em carga','Fora de carga'],S.f.carga,'Toda situação de carga')+'</select><select id="fd">'+opts(S.L.Condicoes,S.f.cond,'Toda condição')+'</select><button class="btn" id="nv">Novo item</button></div>'+
+  '<div class="mu" style="margin:8px 2px">'+l.length+' itens</div><div id="ls"></div><div class="row"><button class="btn" id="mo" style="margin:6px auto">Mostrar mais</button></div>';
+  $('ls').innerHTML=l.slice(0,S.shown).map(function(i){return '<div class="card click" data-b="'+i.BMP+'"><div class="b">'+esc(i.Descricao)+'</div><div class="mu">BMP '+esc(i.BMP)+(i.Qtd>1?' · Qtd '+i.Qtd:'')+(i.Responsavel?' · '+esc(i.Responsavel):'')+'</div><span class="bd ac">'+esc(i.Local)+'</span>'+bCarga(i.StatusCarga)+bCond(i.Condicao)+(i.fotos?'<span class="bd">'+i.fotos+' foto(s)</span>':'')+'</div>'}).join('')||'<div class="card mu">Nenhum item encontrado.</div>';
+  $('mo').style.display=l.length>S.shown?'':'none';$('mo').onclick=function(){S.shown+=60;vMat()};
+  [].forEach.call($('ls').querySelectorAll('.card.click'),function(c){c.onclick=function(){abrirItem(c.dataset.b)}});
+  var q=$('q');q.oninput=function(){S.f.q=q.value;S.shown=60;var p=q.selectionStart;vMat();var n=$('q');n.focus();n.setSelectionRange(p,p)};
+  q.onkeydown=function(e){if(e.key==='Enter'){var m=acharBmp(q.value,S.itens.map(function(i){return i.BMP}));if(m)abrirItem(m)}};
+  $('fl').onchange=function(){S.f.local=this.value;S.shown=60;vMat()};$('fc').onchange=function(){S.f.carga=this.value;S.shown=60;vMat()};$('fd').onchange=function(){S.f.cond=this.value;S.shown=60;vMat()};
+  $('nv').onclick=function(){openSheet(fNovo)};
+  $('sc').onclick=async function(){var c=await lerCodigo();var m=acharBmp(c,S.itens.map(function(i){return i.BMP}));if(m)abrirItem(m);else if(c)toast('Código '+c+' não encontrado no sistema.',1)}}
+
+async function abrirItem(bmp){try{var d=await run('api_item',bmp);openSheet(function(){fFicha(d)})}catch(e){fail(e)}}
+function fFicha(d){var i=d.item,f=d.fotos;
+  setSheet('<div class="row"><div><div class="b" style="font-size:17px">'+esc(i.Descricao)+'</div><div class="mu">BMP '+esc(i.BMP)+'</div></div><button class="btn s" id="fx">Fechar</button></div>'+
+  '<div style="margin:6px 0">'+bCarga(i.StatusCarga)+'<span class="bd ac">'+esc(i.Local)+'</span>'+bCond(i.Condicao)+'</div>'+
+  (f.length?'<div class="gal" id="gl">'+f.map(function(x,n){return '<figure><img data-n="'+n+'" alt="'+esc(x.Angulo)+'"><figcaption>'+esc(x.Angulo)+'</figcaption></figure>'}).join('')+'</div>':'<div class="ph">Sem foto</div>')+
+  '<div class="row wrap" style="margin:8px 0"><button class="btn s" id="af">Adicionar foto</button>'+(f.length?'<button class="btn s" id="cf">Copiar fotos p/ mesmo modelo</button>':'')+'</div>'+
+  '<table class="k">'+[['Seção',i.Local],['Responsável',i.Responsavel],['Quantidade',i.Qtd],['Em carga desde',i.DataCarga],['Saída de carga',i.DataSaidaCarga],['Situação SILOMS',i.SituacaoSILOMS],['Categoria',i.Categoria],['Classe',i.Classe],['PN',i.PN],['Nº de série',i.SN],['Valor atualizado',i.VlAtualizado!==''?'R$ '+Number(i.VlAtualizado).toLocaleString('pt-BR',{minimumFractionDigits:2}):''],['Observações',i.Obs]].map(function(r){return '<tr><td>'+r[0]+'</td><td>'+esc(r[1]||'-')+'</td></tr>'}).join('')+'</table>'+
+  '<div class="g" style="margin-top:12px"><button class="btn p" id="mv">Movimentar</button><button class="btn" id="ed">Editar</button><button class="btn" id="hs">Histórico</button><button class="btn" id="ex" style="color:var(--er)">Excluir</button></div><div id="hx"></div>');
+  $('fx').onclick=closeAll;
+  f.forEach(function(x,n){carregaFoto(x.thumb,function(u){var im=document.querySelector('#gl img[data-n="'+n+'"]');if(im)im.src=u});});
+  [].forEach.call(document.querySelectorAll('#gl img'),function(im){im.onclick=function(){openSheet(function(){fFoto(i.BMP,f[im.dataset.n])})}});
+  $('af').onclick=function(){openSheet(function(){fAddFoto(i.BMP)})};
+  if($('cf'))$('cf').onclick=async function(){try{var n=await run('api_copiarFotos',i.BMP);toast(n+' itens do mesmo modelo receberam as fotos.');await recarrega()}catch(e){fail(e)}};
+  $('mv').onclick=function(){openSheet(function(){fMov(i)})};$('ed').onclick=function(){openSheet(function(){fEdit(i)})};
+  $('hs').onclick=function(){$('hx').innerHTML='<div class="h">Histórico</div>'+(d.historico.map(function(m){return '<div class="card"><div class="b">'+esc(m.Tipo)+'</div><div class="mu">'+esc(m.Data)+' · '+esc(m.Usuario)+'</div>'+(m.De||m.Para?'<div>'+esc(m.De||'-')+' → '+esc(m.Para||'-')+'</div>':'')+(m.Motivo?'<div>Motivo: '+esc(m.Motivo)+'</div>':'')+(m.Documento?'<div>Doc.: '+esc(m.Documento)+'</div>':'')+(m.Obs?'<div class="mu">'+esc(m.Obs)+'</div>':'')+'</div>'}).join('')||'<div class="mu">Sem registros.</div>')};
+  $('ex').onclick=function(){openSheet(function(){fExcluir(i)})}}
+async function carregaFoto(id,cb){if(S.cache[id])return cb(S.cache[id]);try{var u=await run0('api_fotoData',id);S.cache[id]=u;cb(u)}catch(e){}}
+function fFoto(bmp,x){setSheet('<div class="b">'+esc(x.Angulo)+'</div><img id="big" style="width:100%;border-radius:10px;margin:8px 0;background:#eee;min-height:160px"><div class="row"><button class="btn" id="bk">Voltar</button><button class="btn d" id="rm">Remover foto</button></div>');
+  carregaFoto(x.full,function(u){var b=$('big');if(b)b.src=u});$('bk').onclick=closeSheet;
+  $('rm').onclick=async function(){if(!await confirmBox('Remover foto','Remover esta foto do item?','Remover',1))return;try{await run('api_removerFoto',bmp,x.full);toast('Foto removida');closeAll();abrirItem(bmp);recarrega()}catch(e){fail(e)}}}
+
+/* ---- fotos (máx. 4K, sem ampliar) ---- */
+function redim(file,max,q){return new Promise(function(ok,er){var im=new Image(),u=URL.createObjectURL(file);im.onload=function(){var s=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*s);c.height=Math.round(im.height*s);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);ok(c.toDataURL('image/jpeg',q).split(',')[1])};im.onerror=function(){er(new Error('Imagem inválida'))};im.src=u})}
+function fAddFoto(bmp){setSheet('<div class="b" style="font-size:17px">Adicionar foto</div><label>Ângulo</label><select id="an">'+opts(S.L.Angulos)+'</select><div class="g" style="margin-top:12px"><button class="btn p" id="tk">Tirar foto</button><button class="btn" id="ch">Escolher arquivo(s)</button></div><div id="st" class="mu" style="margin-top:8px"></div><div class="row" style="margin-top:12px"><button class="btn" id="bk">Voltar</button></div>');
+  $('bk').onclick=closeSheet;
+  function pick(cap){var i=document.createElement('input');i.type='file';i.accept='image/*';if(cap)i.setAttribute('capture','environment');else i.multiple=true;
+    i.onchange=async function(){var fs=[].slice.call(i.files),ang=$('an').value;try{for(var n=0;n<fs.length;n++){$('st').textContent='Enviando '+(n+1)+' de '+fs.length+'…';
+      var full=await redim(fs[n],3840,.9),th=await redim(fs[n],480,.75);await run('api_addFoto',bmp,ang,full,th)}toast('Foto(s) enviada(s)');closeAll();abrirItem(bmp);recarrega()}catch(e){fail(e);$('st').textContent=''}};i.click()}
+  $('tk').onclick=function(){pick(1)};$('ch').onclick=function(){pick(0)}}
+
+/* ---- movimentar / editar / excluir / novo ---- */
+function fMov(i){var em=i.StatusCarga==='Em carga';
+  setSheet('<div class="b" style="font-size:17px">Movimentar item</div><div class="mu">BMP '+esc(i.BMP)+' · '+esc(i.Local)+' · '+esc(i.StatusCarga)+'</div>'+
+  '<div class="card click" id="m1"><div class="b">Transferir de seção</div><div class="mu">Mudar o item de uma seção para outra</div></div>'+
+  (em?'<div class="card click" id="m3"><div class="b" style="color:var(--er)">Retirar de carga</div><div class="mu">Inservível, extravio, transferido…</div></div>':'<div class="card click" id="m2"><div class="b" style="color:var(--ok)">Incluir em carga</div><div class="mu">Colocar o item em carga</div></div>')+
+  '<div id="mf"></div><div class="row" style="margin-top:8px"><button class="btn" id="bk">Voltar</button></div>');
+  $('bk').onclick=closeSheet;
+  function form(tipo,html,lab){$('mf').innerHTML='<div style="margin-top:6px">'+html+'<label>Documento de referência (opcional)</label><input id="dc"><label>Observação (opcional)</label><input id="ob"><button class="btn p" id="go" style="width:100%;margin-top:12px">'+lab+'</button></div>';
+    $('go').onclick=async function(){var d={data:$('dt')?$('dt').value:'',para:$('pa')?$('pa').value:'',motivo:$('mt')?$('mt').value:'',documento:$('dc').value,obs:$('ob').value};
+      try{await run('api_movimentar',i.BMP,tipo,d);toast('Movimentação registrada');await recarrega();closeAll();abrirItem(i.BMP)}catch(e){fail(e)}}}
+  $('m1').onclick=function(){form('transferir','<label>Seção de destino</label><select id="pa">'+opts(S.L.Locais.filter(function(l){return l!==i.Local}))+'</select>','Transferir')};
+  if($('m2'))$('m2').onclick=function(){form('incluir','<label>Data</label><input type="date" id="dt" value="'+new Date().toISOString().slice(0,10)+'"><label>Seção</label><select id="pa">'+opts(S.L.Locais,i.Local)+'</select>','Incluir em carga')};
+  if($('m3'))$('m3').onclick=function(){form('retirar','<label>Motivo</label><select id="mt">'+opts(S.L.MotivosRetirada)+'</select><label>Data</label><input type="date" id="dt" value="'+new Date().toISOString().slice(0,10)+'">','Retirar de carga')}}
+function fEdit(i){var fld=function(k,l,t){return '<label>'+l+'</label><input id="e_'+k+'" type="'+(t||'text')+'" value="'+esc(i[k])+'">'};
+  setSheet('<div class="b" style="font-size:17px">Editar item</div>'+fld('Descricao','Descrição')+fld('Responsavel','Responsável')+'<div class="g"><div>'+fld('Qtd','Quantidade','number')+'</div><div>'+fld('DataCarga','Em carga desde','date')+'</div></div>'+
+  '<label>Condição</label><select id="e_Condicao">'+opts(S.L.Condicoes,i.Condicao)+'</select><label>Situação SILOMS</label><select id="e_SituacaoSILOMS">'+opts(S.L.SituacoesSILOMS,i.SituacaoSILOMS)+'</select>'+fld('SN','Nº de série')+fld('PN','PN')+
+  '<label>Observações</label><textarea id="e_Obs">'+esc(i.Obs)+'</textarea><div class="row" style="margin-top:12px"><button class="btn" id="bk">Cancelar</button><button class="btn p" id="sv">Salvar</button></div>');
+  $('bk').onclick=closeSheet;$('sv').onclick=async function(){var ch={};['Descricao','Responsavel','Qtd','DataCarga','Condicao','SituacaoSILOMS','SN','PN','Obs'].forEach(function(k){ch[k]=$('e_'+k).value});
+    try{await run('api_salvar',i.BMP,ch);toast('Salvo');await recarrega();closeAll();abrirItem(i.BMP)}catch(e){fail(e)}}}
+function fExcluir(i){setSheet('<div class="b" style="font-size:17px">Excluir item</div><p>Excluir o BMP '+esc(i.BMP)+' - '+esc(i.Descricao)+'? O item vai para a lixeira e pode ser restaurado depois.</p><label>Motivo da exclusão</label><select id="mt">'+opts(S.L.MotivosExclusao)+'</select><div class="row" style="margin-top:12px"><button class="btn" id="bk">Cancelar</button><button class="btn d" id="go">Excluir</button></div>');
+  $('bk').onclick=closeSheet;$('go').onclick=async function(){if(!await confirmBox('Tem certeza?','Excluir o BMP '+i.BMP+' (vai para a lixeira)?','Sim, excluir',1))return;
+    try{await run('api_excluir',i.BMP,$('mt').value);toast('Item enviado para a lixeira');await recarrega();closeAll();render()}catch(e){fail(e)}}}
+function fNovo(){var fld=function(k,l,t,v){return '<label>'+l+'</label><input id="n_'+k+'" type="'+(t||'text')+'" value="'+esc(v||'')+'">'};
+  setSheet('<div class="b" style="font-size:17px">Novo item</div>'+fld('BMP','Nº do BMP','tel')+fld('Descricao','Descrição')+'<label>Seção</label><select id="n_Local">'+opts(S.L.Locais)+'</select>'+fld('Categoria','Categoria')+'<div class="g"><div>'+fld('Classe','Classe')+'</div><div>'+fld('Qtd','Quantidade','number','1')+'</div></div>'+fld('Responsavel','Responsável')+fld('SN','Nº de série')+'<label>Condição</label><select id="n_Condicao">'+opts(S.L.Condicoes)+'</select>'+fld('DataCarga','Em carga desde','date',new Date().toISOString().slice(0,10))+fld('Documento','Documento de referência')+
+  '<div class="row" style="margin-top:12px"><button class="btn" id="bk">Cancelar</button><button class="btn p" id="sv">Incluir em carga</button></div>');
+  $('bk').onclick=closeSheet;$('sv').onclick=async function(){var o={};['BMP','Descricao','Local','Categoria','Classe','Qtd','Responsavel','SN','Condicao','DataCarga','Documento'].forEach(function(k){o[k]=$('n_'+k).value});
+    try{await run('api_novoItem',o);toast('Item incluído');await recarrega();closeAll();render()}catch(e){fail(e)}}}
+
+/* ---- conferência e importação ---- */
+function vConf(){S.cLocal=S.cLocal||S.L.Locais[0];var k='lidos_'+S.cLocal,l=ls(k)||[],esp=S.itens.filter(function(i){return i.Local===S.cLocal&&i.StatusCarga==='Em carga'}).length;
+  $('view').innerHTML='<div class="card"><div class="b">Conferência física</div><div class="mu">Escaneie os itens de uma seção. O sistema aponta o que falta e o que está fora da relação.</div><label>Seção conferida</label><select id="cl">'+opts(S.L.Locais,S.cLocal)+'</select>'+
+  '<div class="row" style="margin-top:8px"><input id="ci" placeholder="Digite ou leia o BMP e tecle Enter" inputmode="numeric" autocomplete="off"><button class="btn p" id="cs">Ler código</button></div><div class="mu" style="margin:8px 0"><span class="b">'+l.length+'</span> lidos · '+esp+' esperados na seção</div>'+
+  '<div class="row wrap"><button class="btn p" id="cr">Ver resultado</button><button class="btn" id="cz">Limpar leituras</button></div></div><div id="cres"></div>'+
+  '<div class="card"><div class="b">Lidos</div><div id="cll" class="mu">'+(l.slice().reverse().map(function(b){return '<span class="bd">'+esc(b)+' <span class="x" data-r="'+esc(b)+'">×</span></span>'}).join('')||'Nenhum ainda.')+'</div></div>'+
+  '<div class="card"><div class="b">Importar relação do SILOMS (CSV)</div><div class="mu">Compara a relação nova com o sistema. Itens novos entram em carga; ausentes são apenas listados.</div><div class="row" style="margin-top:8px"><input type="file" id="cf" accept=".csv,text/csv"></div><div id="cim"></div></div>';
+  $('cl').onchange=function(){S.cLocal=this.value;S.res=null;vConf()};
+  function add(c){var m=acharBmp(c,S.itens.map(function(i){return i.BMP}))||(c&&String(c).replace(/\D/g,'').replace(/^0+/,''));if(!m)return;var a=ls(k)||[];if(a.indexOf(m)<0){a.push(m);ls(k,a)}vConf()}
+  $('ci').onkeydown=function(e){if(e.key==='Enter'&&this.value){add(this.value);}};$('cs').onclick=async function(){add(await lerCodigo())};
+  $('cz').onclick=async function(){if(await confirmBox('Limpar leituras','Apagar as leituras desta seção?','Limpar',1)){ls(k,[]);S.res=null;vConf()}};
+  [].forEach.call(document.querySelectorAll('.x'),function(x){x.onclick=function(){ls(k,(ls(k)||[]).filter(function(b){return b!==x.dataset.r}));vConf()}});
+  $('cr').onclick=async function(){try{S.res=await run('api_conferir',S.cLocal,ls(k)||[],false);resConf()}catch(e){fail(e)}};
+  $('cf').onchange=function(){impCsv(this.files[0])};if(S.res)resConf()}
+function lista(arr,extra){return arr.map(function(x){return '<div class="card click" data-b="'+esc(x.BMP)+'"><div class="b">'+esc(x.Descricao)+'</div><div class="mu">BMP '+esc(x.BMP)+(x.Local?' · hoje em: '+esc(x.Local):'')+'</div></div>'}).join('')||'<div class="mu">Nenhum.</div>'}
+function resConf(){var r=S.res;$('cres').innerHTML='<div class="card"><div class="b">Resultado</div><div class="g" style="margin-top:6px"><span class="bd ok">Encontrados: '+r.encontrados.length+'</span><span class="bd er">Não encontrados: '+r.faltando.length+'</span><span class="bd wa">Em outro local: '+r.outroLocal.length+'</span><span class="bd wa">Fora da relação: '+r.foraRelacao.length+'</span></div><button class="btn s" id="sr" style="margin-top:8px">Salvar esta conferência</button>'+
+  '<div class="h">Não encontrados (localizar ou retirar de carga)</div>'+lista(r.faltando)+'<div class="h">Encontrados em outro local (transferir)</div>'+lista(r.outroLocal)+'<div class="h">Fora da relação (incluir em carga)</div>'+lista(r.foraRelacao)+'</div>';
+  [].forEach.call($('cres').querySelectorAll('.click'),function(c){c.onclick=function(){if(S.itens.some(function(i){return i.BMP===c.dataset.b}))abrirItem(c.dataset.b);else{S.f.q='';openSheet(fNovo);setTimeout(function(){$('n_BMP').value=c.dataset.b;$('n_Local').value=S.cLocal},0)}}});
+  $('sr').onclick=async function(){try{await run('api_conferir',S.cLocal,ls('lidos_'+S.cLocal)||[],true);toast('Conferência salva')}catch(e){fail(e)}}}
+function csv(t){var d=(t.split('\n')[0].split(';').length>t.split('\n')[0].split(',').length)?';':',',rows=[],r=[],c='',q=false;
+  for(var i=0;i<t.length;i++){var ch=t[i];if(q){if(ch==='"'){if(t[i+1]==='"'){c+='"';i++}else q=false}else c+=ch}else if(ch==='"')q=true;else if(ch===d){r.push(c);c=''}else if(ch==='\n'||ch==='\r'){if(ch==='\r'&&t[i+1]==='\n')i++;r.push(c);rows.push(r);r=[];c=''}else c+=ch}
+  if(c||r.length){r.push(c);rows.push(r)}return rows}
+function hmap(h){h=h.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').trim();
+  if(h.indexOf('bmp')>=0)return'BMP';if(h.indexOf('nomenclatura')>=0||h.indexOf('descri')>=0)return'Descricao';if(h.indexOf('classe')>=0)return'Classe';if(h==='pn')return'PN';if(h==='sn'||h.indexOf('serie')>=0)return'SN';if(h.indexOf('situa')>=0)return'SituacaoSILOMS';if(h.indexOf('qtd')>=0||h.indexOf('quant')>=0)return'Qtd';return null}
+function impCsv(f){if(!f)return;var rd=new FileReader();rd.onload=async function(){var rows=csv(String(rd.result)),h=rows[0].map(hmap),out=[];
+  for(var i=1;i<rows.length;i++){var o={};rows[i].forEach(function(v,j){if(h[j])o[h[j]]=v.trim()});if(o.BMP&&/^\d+$/.test(o.BMP))out.push(o)}
+  if(!out.length)return toast('Não encontrei a coluna de BMP no arquivo.',1);
+  try{var r=await run('api_importar',S.cLocal,out,false);S.imp=out;
+    $('cim').innerHTML='<div class="mt" style="margin-top:8px"><span class="bd ok">Novos: '+r.novos.length+'</span><span class="bd er">Ausentes na relação: '+r.ausentes.length+'</span><span class="bd wa">Em outro local: '+r.outroLocal.length+'</span></div>'+
+    '<div class="h">Novos (serão incluídos em carga em '+esc(S.cLocal)+')</div>'+lista(r.novos)+'<div class="h">Ausentes na relação (conferir)</div>'+lista(r.ausentes)+(r.novos.length?'<button class="btn p" id="ap" style="margin-top:8px">Incluir '+r.novos.length+' itens novos</button>':'');
+    if($('ap'))$('ap').onclick=async function(){try{await run('api_importar',S.cLocal,S.imp,true);toast('Importação concluída');await recarrega();vConf()}catch(e){fail(e)}}}catch(e){fail(e)}};rd.readAsText(f,'UTF-8')}
+
+/* ---- lixeira ---- */
+async function vLix(){try{var l=await run('api_lixeira');
+  $('view').innerHTML='<div class="mu" style="margin:4px 2px">Itens excluídos. Restaure se foi engano.</div>'+(l.map(function(x,n){return '<div class="card"><div class="b">'+esc(x.Descricao)+'</div><div class="mu">BMP '+esc(x.BMP)+' · '+esc(x.Local)+'</div><div class="mu">Excluído em '+esc(x.DataExclusao)+' por '+esc(x.UsuarioExclusao)+'<br>Motivo: '+esc(x.MotivoExclusao)+'</div><div class="row wrap" style="margin-top:8px"><button class="btn s p" data-r="'+x.BMP+'">Restaurar</button>'+(S.user.perfil==='admin'?'<button class="btn s d" data-d="'+x.BMP+'">Excluir definitivamente</button>':'')+'</div></div>'}).join('')||'<div class="card mu">A lixeira está vazia.</div>');
+  [].forEach.call($('view').querySelectorAll('[data-r]'),function(b){b.onclick=async function(){try{await run('api_restaurar',b.dataset.r);toast('Item restaurado');await recarrega();vLix()}catch(e){fail(e)}}});
+  [].forEach.call($('view').querySelectorAll('[data-d]'),function(b){b.onclick=async function(){if(!await confirmBox('Excluir definitivamente','Isso apaga o item, as fotos e não pode ser desfeito. Continuar?','Excluir para sempre',1))return;if(!await confirmBox('Última confirmação','Excluir o BMP '+b.dataset.d+' para sempre?','Sim, excluir',1))return;try{await run('api_excluirDef',b.dataset.d);toast('Item apagado');vLix()}catch(e){fail(e)}}})}catch(e){fail(e)}}
+
+/* ---- viaturas (restrito) ---- */
+async function vVtr(){try{var l=await run('api_vtrListar'),at=l.filter(function(x){return x.Excluido!=='SIM'}),ex=l.filter(function(x){return x.Excluido==='SIM'});
+  $('view').innerHTML='<div class="row"><div class="b">Viaturas (acesso restrito)</div><button class="btn p" id="vn">Nova viatura</button></div>'+(at.map(function(x){var venc=x.VencDocumento&&x.VencDocumento<new Date().toISOString().slice(0,10);return '<div class="card click" data-p="'+esc(x.Placa)+'"><div class="b">'+esc(x.Placa)+' · '+esc(x.Modelo)+'</div><div class="mu">'+esc(x.Tipo)+' · '+esc(x.Km)+' km'+(x.Responsavel?' · '+esc(x.Responsavel):'')+'</div>'+bCond(x.Condicao)+(x.ProximaRevisao?'<span class="bd">Próx. revisão '+esc(x.ProximaRevisao)+'</span>':'')+(venc?'<span class="bd er">Documento vencido</span>':'')+'</div>'}).join('')||'<div class="card mu">Nenhuma viatura cadastrada.</div>')+
+  (ex.length?'<div class="h">Excluídas</div>'+ex.map(function(x){return '<div class="card"><div class="b">'+esc(x.Placa)+' · '+esc(x.Modelo)+'</div><button class="btn s p" data-rv="'+esc(x.Placa)+'">Restaurar</button></div>'}).join(''):'');
+  S.vt=l;$('vn').onclick=function(){openSheet(function(){fVtr({})})};
+  [].forEach.call($('view').querySelectorAll('.click'),function(c){c.onclick=function(){var v=l.filter(function(x){return x.Placa===c.dataset.p})[0];openSheet(function(){fVtr(v)})}});
+  [].forEach.call($('view').querySelectorAll('[data-rv]'),function(b){b.onclick=async function(){try{await run('api_vtrExcluir',b.dataset.rv,true);vVtr()}catch(e){fail(e)}}})}catch(e){$('view').innerHTML='<div class="card">'+esc(e.message)+'</div>'}}
+function fVtr(v){var f=function(k,l,t){return '<label>'+l+'</label><input id="v_'+k+'" type="'+(t||'text')+'" value="'+esc(v[k])+'"'+(k==='Placa'&&v.Placa?' readonly':'')+'>'};
+  setSheet('<div class="b" style="font-size:17px">'+(v.Placa?'Viatura '+esc(v.Placa):'Nova viatura')+'</div>'+f('Placa','Placa')+f('Modelo','Modelo')+f('Tipo','Tipo')+f('Km','Quilometragem','number')+'<div class="g"><div>'+f('UltimaRevisao','Última revisão','date')+'</div><div>'+f('ProximaRevisao','Próxima revisão','date')+'</div></div>'+f('VencDocumento','Vencimento do documento','date')+'<label>Condição</label><select id="v_Condicao">'+opts(S.L.Condicoes,v.Condicao)+'</select>'+f('Responsavel','Responsável')+'<label>Observações</label><textarea id="v_Obs">'+esc(v.Obs)+'</textarea>'+
+  '<div class="row" style="margin-top:12px"><button class="btn" id="bk">Cancelar</button>'+(v.Placa?'<button class="btn d" id="dl">Excluir</button>':'')+'<button class="btn p" id="sv">Salvar</button></div>');
+  $('bk').onclick=closeSheet;
+  $('sv').onclick=async function(){var o={};['Placa','Modelo','Tipo','Km','UltimaRevisao','ProximaRevisao','VencDocumento','Condicao','Responsavel','Obs'].forEach(function(k){o[k]=$('v_'+k).value});try{await run('api_vtrSalvar',o);toast('Salvo');closeAll();vVtr()}catch(e){fail(e)}};
+  if($('dl'))$('dl').onclick=async function(){if(!await confirmBox('Excluir viatura','Excluir a viatura '+v.Placa+'? Dá para restaurar depois.','Excluir',1))return;try{await run('api_vtrExcluir',v.Placa,false);toast('Viatura excluída');closeAll();vVtr()}catch(e){fail(e)}}}
+
+/* ---- usuários (admin) ---- */
+async function vUsr(){try{var l=await run('api_usuarios');S.us=l;usrDraw()}catch(e){fail(e)}}
+function usrDraw(){$('view').innerHTML='<div class="mu" style="margin:4px 2px">Quem pode usar o sistema. "Viaturas = SIM" libera a aba Viaturas.</div>'+S.us.map(function(u,n){return '<div class="card"><label>Usuário (e-mail)</label><input data-n="'+n+'" data-k="Email" value="'+esc(u.Email)+'"><div class="g"><div><label>Perfil</label><select data-n="'+n+'" data-k="Perfil">'+opts(['admin','usuario'],u.Perfil)+'</select></div><div><label>Viaturas</label><select data-n="'+n+'" data-k="Viaturas">'+opts(['SIM','NAO'],u.Viaturas)+'</select></div></div><label>Novo PIN (4 a 8 dígitos; vazio mantém)</label><input data-n="'+n+'" data-k="PinNovo" type="password" inputmode="numeric" autocomplete="new-password" placeholder="'+(u.TemPin?'PIN definido':'sem PIN ainda')+'"><button class="btn s d" data-x="'+n+'" style="margin-top:8px">Remover</button></div>'}).join('')+'<div class="row wrap"><button class="btn" id="ua">Adicionar usuário</button><button class="btn p" id="us">Salvar</button></div>';
+  [].forEach.call($('view').querySelectorAll('[data-k]'),function(e){e.onchange=function(){S.us[e.dataset.n][e.dataset.k]=e.value}});
+  [].forEach.call($('view').querySelectorAll('[data-x]'),function(b){b.onclick=function(){S.us.splice(b.dataset.x,1);usrDraw()}});
+  $('ua').onclick=function(){S.us.push({Email:'',Perfil:'usuario',Viaturas:'NAO'});usrDraw()};
+  $('us').onclick=async function(){try{await run('api_salvarUsuarios',S.us.filter(function(u){return u.Email}));toast('Usuários salvos')}catch(e){fail(e)}}}
+init();
+</script>
+</body>
+</html>
