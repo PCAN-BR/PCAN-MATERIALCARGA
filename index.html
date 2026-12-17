@@ -4,6 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0e2742">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PCAN Material">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>PCAN - Controle de Material</title>
 <style>
 :root{
@@ -304,6 +311,8 @@ textarea{min-height:76px;resize:vertical}
 .uc .bd{display:inline-flex}
 .it>.ib{flex:0 0 auto}
 .chips:empty{display:none}
+.avb{border:0;cursor:pointer;width:34px;height:34px;flex:0 0 auto}
+.inst{display:flex;gap:16px;align-items:flex-start;margin-top:14px}.inst img{width:72px;height:72px;border-radius:16px;flex:0 0 auto;box-shadow:0 4px 12px rgba(0,0,0,.2)}.inst ol{margin:0;padding-left:18px;line-height:1.7}
 .tabs2{overflow-x:auto}.tabs2 button{white-space:nowrap}
 /* scanner */
 .scn{position:fixed;inset:0;background:#0a1422;z-index:85;display:flex;flex-direction:column;color:#fff}
@@ -337,7 +346,7 @@ textarea{min-height:76px;resize:vertical}
 <div id="bz"></div>
 <div class="app" id="app">
   <aside class="side">
-    <div class="brand"><div class="logo">PCAN</div><div><b>Controle de Material</b><small>Posto do Correio Aéreo Nacional · BABR</small></div></div>
+    <div class="brand"><img class="logo" src="icon-192.png" alt=""><div><b>Controle de Material</b><small>Posto do Correio Aéreo Nacional · BABR</small></div></div>
     <nav class="nav" id="nav"></nav>
     <div class="me" id="me"></div>
   </aside>
@@ -484,9 +493,20 @@ function acharBmp(code,lista){if(!code)return null;code=String(code).trim();var 
   for(var i=0;i<c.length;i++)if(lista.indexOf(c[i])>=0)return c[i];
   for(var j=0;j<lista.length;j++)if(lista[j].length>=6&&d.length>lista[j].length&&d.slice(-lista[j].length)===lista[j])return lista[j];return null}
 
+/* ===== aplicativo instalável (ícone na tela do celular) ===== */
+if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost'))addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+var IP=null;addEventListener('beforeinstallprompt',function(e){e.preventDefault();IP=e;if(S.user)nav()});
+addEventListener('appinstalled',function(){IP=null;toast('Aplicativo instalado');if(S.user)nav()});
+function standalone(){return matchMedia('(display-mode: standalone)').matches||navigator.standalone===true}
+function ios(){return /iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+function instalavel(){return !standalone()&&(IP||ios()||/android/i.test(navigator.userAgent))}
+function instalar(){if(IP){IP.prompt();IP.userChoice.then(function(){IP=null;if(S.user)nav()});return}
+  var passos=ios()?['Abra este endereço no <b>Safari</b>.','Toque em <b>Compartilhar</b> (o quadrado com a seta para cima).','Escolha <b>Adicionar à Tela de Início</b> e toque em <b>Adicionar</b>.']:['Abra este endereço no <b>Chrome</b>.','Toque no menu <b>⋮</b> (canto superior direito).','Escolha <b>Instalar app</b> ou <b>Adicionar à tela inicial</b>.'];
+  openM(head('Instalar no celular','O sistema vira um ícone na tela inicial, como um aplicativo')+'<div class="inst"><img src="icon-192.png" alt=""><ol>'+passos.map(function(p){return '<li>'+p+'</li>'}).join('')+'</ol></div><div class="mfoot"><button class="btn p" id="mc">Entendi</button></div>');bindHead()}
+
 /* ===== login e inicialização ===== */
 function login(msg){S.user=null;$('app').classList.add('off');['bnav','fab'].forEach(function(x){$(x).style.display='none'});
-  document.body.insertAdjacentHTML('beforeend','<div class="lgw" id="lgw"><div class="lgc"><div class="brand2"><div class="logo">PCAN</div><div><b>Controle de Material</b><small>Posto do Correio Aéreo Nacional · BABR</small></div></div>'+
+  document.body.insertAdjacentHTML('beforeend','<div class="lgw" id="lgw"><div class="lgc"><div class="brand2"><img class="logo" src="icon-192.png" alt="" style="width:44px;height:44px"><div><b>Controle de Material</b><small>Posto do Correio Aéreo Nacional · BABR</small></div></div>'+
    (msg&&msg.indexOf('SESSAO')<0?'<div class="lerr">'+ic('alert',16)+esc(msg)+'</div>':'')+
    '<label>Usuário (e-mail cadastrado)</label><input id="lu" autocomplete="username" autocapitalize="none" value="'+esc(ls('lastu')||'')+'"><label>PIN</label><input id="lp" type="password" inputmode="numeric" autocomplete="current-password"><button class="btn p" id="lg">Entrar</button><p class="count" style="margin:12px 0 0">Primeiro acesso: o PIN que você digitar agora passa a ser o seu.</p></div></div>');
   var old=document.querySelectorAll('.lgw');if(old.length>1)old[0].remove();
@@ -512,8 +532,9 @@ function nav(){var T=tabsList(),u=S.user,ini=String(u.email||'?').replace(/[^a-z
   $('me').innerHTML='<div class="av">'+esc(ini)+'</div><div style="min-width:0"><div class="mail">'+esc(u.email)+'</div><div>'+(isAdmin()?'Administrador':'Usuário')+' · <a href="#" id="lo">Sair</a></div></div>';
   var main=T.slice(0,4),rest=T.slice(4);if(T.length===5){main=T.slice(0,5);rest=[]}
   $('bnav').innerHTML=main.map(function(t){return '<button class="'+(S.tab===t[0]?'on':'')+'" data-t="'+t[0]+'">'+ic(t[2])+t[1]+'</button>'}).join('')+(rest.length?'<button data-t="mais" class="'+(rest.some(function(t){return t[0]===S.tab})?'on':'')+'">'+ic('more')+'Mais</button>':'');
-  [].forEach.call(document.querySelectorAll('#nav [data-t],#bnav [data-t]'),function(b){b.onclick=function(e){if(b.dataset.t==='mais'){e.stopPropagation();return menu(b,rest.map(function(t){return [t[1],t[2],function(){go(t[0])}]}).concat([['Sair','out',function(){sair()}]]),true)}go(b.dataset.t)}});
+  [].forEach.call(document.querySelectorAll('#nav [data-t],#bnav [data-t]'),function(b){b.onclick=function(e){if(b.dataset.t==='mais'){e.stopPropagation();return menu(b,rest.map(function(t){return [t[1],t[2],function(){go(t[0])}]}).concat([instalavel()?['Instalar aplicativo','dl',instalar]:null,['Sair','out',function(){sair()}]]),true)}go(b.dataset.t)}});
   $('lo').onclick=function(e){e.preventDefault();sair()};
+  if(instalavel()){$('nav').insertAdjacentHTML('beforeend','<button id="inst">'+ic('dl')+'Instalar aplicativo</button>');$('inst').onclick=instalar}
   var F={mat:['Ler código','scan',scanMat]}[S.tab];
   var fab=$('fab');if(F){fab.style.display='';fab.innerHTML=ic(F[1],20)+F[0];fab.onclick=F[2]}else fab.style.display='none'}
 function go(t){S.tab=t;if($('mdet').classList.contains('open'))popL('d');render();window.scrollTo(0,0)}
@@ -523,11 +544,11 @@ function header(){var mat=S.tab==='mat';
     pai:'<button class="btn" id="tpdf">'+ic('file')+'Relatório PDF</button><button class="btn" id="txls">'+ic('dl')+'Exportar Excel</button>',
     vtr:'<button class="btn p" id="tvn">'+ic('plus')+'Nova viatura</button>'}[S.tab]||'';
   $('top').innerHTML='<h1>'+TITLE[S.tab]+'</h1>'+(mat?srch('q'):'')+'<div class="spacer"></div>'+acts;
-  $('mtop').innerHTML='<div class="r1"><div class="logo" style="width:32px;height:32px;font-size:11px">PCAN</div><div style="flex:1;min-width:0"><b>'+TITLE[S.tab]+'</b><small>Posto do Correio Aéreo Nacional · BABR</small></div>'+(mat?'<button class="ib dkb" id="mnv" title="Novo item">'+ic('plus')+'</button>':S.tab==='vtr'?'<button class="ib dkb" id="mvn" title="Nova viatura">'+ic('plus')+'</button>':'')+'</div>'+(mat?srch('q2'):'');
+  $('mtop').innerHTML='<div class="r1"><img class="logo" src="icon-192.png" alt="" style="width:34px;height:34px"><div style="flex:1;min-width:0"><b>'+TITLE[S.tab]+'</b><small>Posto do Correio Aéreo Nacional · BABR</small></div>'+(mat?'<button class="ib dkb" id="mnv" title="Novo item">'+ic('plus')+'</button>':S.tab==='vtr'?'<button class="ib dkb" id="mvn" title="Nova viatura">'+ic('plus')+'</button>':'')+'<button class="av avb" id="mav" title="Conta">'+esc(String(S.user.email||'?').replace(/[^a-zA-Z]/g,'').slice(0,2).toUpperCase())+'</button></div>'+(mat?srch('q2'):'');
   ['q','q2'].forEach(function(x){var q=$(x);if(!q)return;q.oninput=function(){S.f.q=q.value;S.shown=60;salvaF();listOnly()};
     q.onkeydown=function(e){if(e.key==='Enter'){var m=acharBmp(q.value,bmps());if(m){q.blur();openItem(m)}}}});
   var on=function(id,f){if($(id))$(id).onclick=f};
-  on('tsc',scanMat);on('tnv',fNovo);on('mnv',fNovo);on('tpdf',function(){relatorio(S.itens.filter(function(i){return i.StatusCarga==='Em carga'}),'Inventário de material em carga')});on('txls',function(){exportar(S.itens,'inventario')});on('tvn',function(){fVtr({})});on('mvn',function(){fVtr({})})}
+  on('mav',function(e){e.stopPropagation();menu(this,[[S.user.email,'users',function(){}],instalavel()?['Instalar aplicativo','dl',instalar]:null,['Sair','out',function(){sair()}]])});on('tsc',scanMat);on('tnv',fNovo);on('mnv',fNovo);on('tpdf',function(){relatorio(S.itens.filter(function(i){return i.StatusCarga==='Em carga'}),'Inventário de material em carga')});on('txls',function(){exportar(S.itens,'inventario')});on('tvn',function(){fVtr({})});on('mvn',function(){fVtr({})})}
 function render(){nav();header();({mat:vMat,pai:vPai,conf:vConf,vtr:vVtr,lix:vLix,usr:vUsr})[S.tab]()}
 
 /* ===== badges ===== */
